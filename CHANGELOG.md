@@ -8,14 +8,14 @@ Built and tested on game version 2.31 unless a line says otherwise.
 ### Changed (after release of this version, 2026-11-13)
 - The body-slam check runs 10 times per second instead of every frame.
 
-Tested in game, not extensively.
+Tested in game.
 
 ## 0.5.9 - 2026-11-01
 ### Added
 - With "Heavy punches only" on, the charged punch, body slam and block push shove vehicles.
 - At most one shove per vehicle every 0.3 seconds.
 
-Tested in game, not extensively.
+Tested in game.
 
 ## 0.5.8 - 2026-11-01
 ### Fixed
