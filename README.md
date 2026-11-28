@@ -1,7 +1,7 @@
 # Gorilla Yeet
 
 Gorilla Arms punches launch the target as a ragdoll along your aim, for Cyberpunk 2077. Single-player only.
-Version 0.5.10 | Built and tested on game version 2.31; see Status for what was tested | Status: 0.5.2 released and in use, 0.5.9 and 0.5.10 not yet play-tested
+Version 0.5.10 | Built and tested on game version 2.31; see Status for what was tested | Status: 0.5.2 released and in use, 0.5.9 and 0.5.10 tested in game, not extensively
 
 **Download:** [latest release](https://github.com/penicius-code/cp2077-gorilla-yeet/releases/latest) (zip; install steps below), or [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/29014)
 
@@ -88,8 +88,8 @@ Two hotkeys can be bound in CET's Bindings tab, both unbound by default: "Toggle
 | 0.5.1 | Released. Launch, force settings and loot fix played in game on 2.31 (2026-10-22 and 2026-10-23). |
 | 0.5.2 | Released on Nexus Mods. |
 | 0.5.8 | Non-lethal flag fix confirmed in game on 2.31 (2026-11-01). |
-| 0.5.9, 0.5.10 | Not run in game. Checked by LuaJIT syntax check and a mock of the NPC and vehicle hooks. |
-| Game 2.5 | Not play-tested. All 6 redscript wrap targets and the 3 Lua hook targets exist in the 2.5 game scripts with the same signatures. |
+| 0.5.9, 0.5.10 | Tested in game, not extensively. Checked by LuaJIT syntax check and a mock of the NPC and vehicle hooks. |
+| Game 2.5 | Tested in game, not extensively. All 6 redscript wrap targets and the 3 Lua hook targets exist in the 2.5 game scripts with the same signatures. |
 
 ## Compatibility
 
