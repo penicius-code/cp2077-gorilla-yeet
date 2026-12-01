@@ -1,14 +1,14 @@
 -- ============================================================
 --  Gorilla Yeet - launch NPCs into orbit with Gorilla Arms
 --  by penicius-code
---  v0.5.10
+--  v0.5.11
 -- ============================================================
 
 local json = require('json')
 
 local GorillaYeet = {
     drawWindow   = false,
-    modVersion   = '0.5.10',
+    modVersion   = '0.5.11',
     debugLog     = false,   -- toggle in-game via the CET overlay
     configDirty  = false,
     time         = 0.0,     -- seconds since init, driven by onUpdate
@@ -41,20 +41,26 @@ local Config = {
 
 local configPath = "config.json"
 
--- Vanilla puts BaseStatusEffect.NonInteractable on a living NPC whenever a ragdoll starts
--- (NPCPuppet.OnRagdollEnabledEvent) and only removes it when the AI ragdoll behaviour ends.
--- A yeeted NPC that dies mid-flight never reaches that cleanup, so its body shows loot but
--- cannot be looted or carried. TrackStep removes the effect once the NPC is dead or defeated,
--- which is exactly what the game's own cleanup (AIRagdollDelegate.DoClearActiveStatusEffect) does.
+-- A ragdoll that starts on a living NPC puts it into the AI ragdoll behaviour and applies
+-- BaseStatusEffect.NonInteractable (NPCPuppet.OnRagdollEnabledEvent). An NPC that then dies or is
+-- knocked out in flight is left half finished by the game:
+--   1. NonInteractable stays (it blocks takedown and grapple prompts). TrackStep removes it, as the
+--      game's own cleanup does (AIRagdollDelegate.DoClearActiveStatusEffect).
+--   2. 0.5.11: its high level state stays Combat / Alerted. Only the AI death (or knockout) reaction
+--      sets Dead (or Unconscious), and that reaction is what never ran. The loot prompt asks for
+--      exactly that state: the Loot layer of default_puppet_interaction.interaction carries
+--      NPCIncapacitatedPrereq (state Dead or Unconscious, or the Defeated effect). So the body shows
+--      its loot icon but gives no prompt. TrackStep sets the missing state (FixDownState).
 local NON_INTERACTABLE    = "BaseStatusEffect.NonInteractable"
 local MIN_REYEET_INTERVAL = 0.25   -- seconds; stops stacked impulses from rapid hits (Sandevistan)
-local TRACK_SECONDS       = 20.0   -- how long a yeeted NPC stays tracked
-local DEAD_GRACE_SECONDS  = 3.0    -- keep clearing the effect this long after the NPC went down
+local TRACK_SECONDS       = 60.0   -- how long a yeeted NPC stays tracked (20 before 0.5.11)
+local DEAD_GRACE_SECONDS  = 10.0   -- keep watching a body this long after it went down (3 before 0.5.11)
+local DOWN_SETTLE_SECONDS = 3.0    -- the game's own death / knockout reaction gets this long first
 local CHECK_INTERVAL      = 0.25   -- seconds between tracker passes
 local SYNC_INTERVAL       = 1.0    -- seconds between passing the non-lethal option to the redscript part
 local ARMOR_GRACE_SECONDS = 0.5    -- armor stance holds this long after the body slam ends
 
-local tracked = {}   -- key -> { id = EntityID, since, lastYeet, deadAt, dismembered }
+local tracked = {}   -- key -> { id = EntityID, since, lastYeet, deadAt, dismembered, stateFixes, stateFailed }
 
 -- ============================================================
 -- Utility
@@ -205,6 +211,33 @@ local function PopHead(npc)
     if not ok then Log("Dismemberment failed: " .. tostring(err)) end
 end
 
+-- 0.5.11: gives a downed body the high level state the loot prompt needs (see the note at the top).
+-- Dead body -> Dead, knocked out body -> Unconscious; a Defeated body already passes the prereq.
+-- Waits DOWN_SETTLE_SECONDS so the game's own reaction (animation, blood pool) wins when it does run.
+local function FixDownState(npc, entry, now)
+    if entry.stateFailed or now - entry.deadAt < DOWN_SETTLE_SECONDS then return end
+    local ok, err = pcall(function()
+        local want
+        if npc:IsDead() or not ScriptedPuppet.IsAlive(npc) then
+            want = gamedataNPCHighLevelState.Dead
+        elseif ScriptedPuppet.IsUnconscious(npc) and not ScriptedPuppet.IsDefeated(npc) then
+            want = gamedataNPCHighLevelState.Unconscious
+        else
+            return
+        end
+        local state = npc:GetHighLevelStateFromBlackboard()
+        if state == want or state == gamedataNPCHighLevelState.Dead then return end
+        NPCPuppet.ChangeHighLevelState(npc, want)
+        entry.stateFixes = (entry.stateFixes or 0) + 1
+        Log("Loot fix: state was " .. tostring(state) .. ", set to " .. tostring(want)
+            .. (entry.stateFixes > 1 and (" (again, " .. entry.stateFixes .. "x)") or ""))
+    end)
+    if not ok then
+        entry.stateFailed = true   -- once per body, not four times a second
+        Log("Loot fix (state) failed: " .. tostring(err))
+    end
+end
+
 -- One tracker pass for a yeeted NPC. Returns false when it can be forgotten.
 local function TrackStep(key, entry)
     local now = GorillaYeet.time
@@ -222,7 +255,10 @@ local function TrackStep(key, entry)
                 PopHead(npc)
             end
         end
-        if Config.lootFix then ClearNonInteractable(npc) end
+        if Config.lootFix then
+            ClearNonInteractable(npc)
+            FixDownState(npc, entry, now)
+        end
         if now - entry.deadAt > DEAD_GRACE_SECONDS then return false end
     end
     return true
@@ -544,7 +580,7 @@ registerForEvent("onUpdate", function(delta)
     end
 
     if Config.enabled and Config.armorStance then
-        -- body slam poll at 10 Hz instead of every frame; the 0.5 s armor grace absorbs the step
+        -- body slam poll at 10 Hz (was every frame); the 0.5 s armor grace absorbs the step
         GorillaYeet.slamPollAcc = (GorillaYeet.slamPollAcc or 0) + delta
         if GorillaYeet.slamPollAcc >= 0.1 then
             GorillaYeet.slamPollAcc = 0
@@ -670,7 +706,8 @@ registerForEvent("onDraw", function()
         ImGui.Text("Fixes")
 
         Checkbox("Make yeeted bodies lootable", "lootFix",
-            "Removes the interaction block the game leaves on NPCs that die while ragdolling.")
+            "Finishes what the game leaves undone on NPCs that go down while ragdolling:\n" ..
+            "removes the interaction block and sets the dead / knocked out state the loot prompt needs.")
 
         ImGui.Separator()
         ImGui.Text("Experimental")

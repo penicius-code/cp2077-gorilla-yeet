@@ -1,7 +1,7 @@
 # Gorilla Yeet
 
 Gorilla Arms punches launch the target as a ragdoll along your aim, for Cyberpunk 2077. Single-player only.
-Version 0.5.10 | Built and tested on game version 2.31; see Status for what was tested | Status: 0.5.2 released and in use, 0.5.9 and 0.5.10 tested in game
+Version 0.5.11 | Built and tested on game version 2.31; see Status for what was tested | Status: 0.5.2 released and in use, 0.5.9 and 0.5.10 tested in game, 0.5.11 not run in game yet
 
 **Download:** [latest release](https://github.com/penicius-code/cp2077-gorilla-yeet/releases/latest) (zip; install steps below), or [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/29014)
 
@@ -17,13 +17,13 @@ Gorilla Arms are the heavy-hitting arm cyberware, but a punch only staggers the 
 
 ## What I built
 
-A Cyber Engine Tweaks script (690 lines of Lua) with a small redscript companion (417 lines). It changes: the impulse applied to an NPC or vehicle hit by a Gorilla Arms punch, how wall and ground impacts of launched NPCs are graded, whether a launched body stays lootable, and, optionally, whether punches knock out instead of kill.
+A Cyber Engine Tweaks script (731 lines of Lua) with a small redscript companion (451 lines). It changes: the impulse applied to an NPC or vehicle hit by a Gorilla Arms punch, how wall and ground impacts of launched NPCs are graded, whether a launched body stays lootable, and, optionally, whether punches knock out instead of kill.
 
 ## How it works
 
 - The Lua script observes hits on NPCs and vehicles. If the attacker is the player and the weapon type is the Gorilla Arms, it applies a ragdoll impulse along the camera direction with a configurable force and upward bias.
 - Hits arriving within 0.25 seconds of each other are merged, so fast multi-hits do not stack impulses.
-- Loot fix: the game marks a ragdolling NPC as not interactable and clears that mark only when the ragdoll behaviour ends. An NPC that dies in flight never reaches that point. The script clears the mark itself.
+- Loot fix: the game marks a ragdolling NPC as not interactable and clears that mark only when the ragdoll behaviour ends. An NPC that dies in flight never reaches that point, and its death or knockout reaction may never run, so it keeps its combat state. The script clears the mark itself and, 3 seconds after the body went down, sets the Dead or Unconscious state the loot prompt needs (0.5.11).
 - The redscript file wraps the game's damage functions (`@wrapMethod` only, nothing is replaced). It grades the impact of a launched NPC by speed and fall height: bruised below 41 km/h, knocked out from 41 km/h, killed from 90 km/h or a 12 m fall. With "Non-lethal" on, the punch itself is flagged non-lethal for ordinary human enemies; bosses and elite police units are excluded.
 - Settings are stored in `config.json` next to the script and edited in an overlay window.
 
@@ -89,6 +89,7 @@ Two hotkeys can be bound in CET's Bindings tab, both unbound by default: "Toggle
 | 0.5.2 | Released on Nexus Mods. |
 | 0.5.8 | Non-lethal flag fix confirmed in game on 2.31 (2026-11-01). |
 | 0.5.9, 0.5.10 | Tested in game. Checked by LuaJIT syntax check and a mock of the NPC and vehicle hooks. |
+| 0.5.11 | Not run in game yet. Checked by LuaJIT syntax check, an offline mock of the loot fix (27 of 27) and a compile against the 2.5 game scripts. |
 | Game 2.5 | Tested in game. All 6 redscript wrap targets and the 3 Lua hook targets exist in the 2.5 game scripts with the same signatures. |
 
 ## Compatibility
@@ -112,13 +113,13 @@ Two hotkeys can be bound in CET's Bindings tab, both unbound by default: "Toggle
 
 **Fix.** Version 0.5.8 moved the flag into a `PreProcess` wrap. Confirmed in game the same day.
 
-**Second case: bodies that could not be looted.** The game marks a ragdolling NPC as not interactable and removes the mark when the ragdoll behaviour ends. An NPC that dies mid-flight never ends that behaviour. Version 0.5.1 clears the mark itself.
+**Second case: bodies that could not be looted.** The game marks a ragdolling NPC as not interactable and removes the mark when the ragdoll behaviour ends. An NPC that dies mid-flight never ends that behaviour. Version 0.5.1 clears the mark itself. A player report on 2.5 showed that this was not enough: bodies still showed a loot icon and gave no prompt. The game's interaction data explained it: the loot prompt requires the NPC's high-level state to be Dead or Unconscious (or the Defeated effect), and only the AI death or knockout reaction sets that state, which does not run for an NPC that went down inside the ragdoll behaviour. Version 0.5.11 sets the missing state after a 3-second grace, so the game's own reaction still wins when it does run.
 
 **Rollback.** Each version was installed with a backup of the previous script, so a bad build could be swapped back by copying one file. For a user: delete two folders.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Latest: 0.5.10 (2026-11-01): block + attack push launches NPCs with its own force.
+See [CHANGELOG.md](CHANGELOG.md). Latest: 0.5.11 (2026-11-28): bodies that go down in flight get the dead or knocked-out state the loot prompt needs.
 
 ## Credits and licence
 

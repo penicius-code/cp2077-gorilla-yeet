@@ -308,22 +308,57 @@ private let m_gorillaSlamAt: Float;
 public class GorillaSlamCleanup extends DelayCallback {
   public let npc: ref<NPCPuppet>;
   public let tries: Int32;
+  public let downTicks: Int32;
 
   public func Call() -> Void {
     if !IsDefined(this.npc) {
       return;
     };
     // Same fix as the CET tracker: a body that goes down mid ragdoll keeps NonInteractable
-    if ScriptedPuppet.IsDefeated(this.npc) || ScriptedPuppet.IsUnconscious(this.npc) || !ScriptedPuppet.IsAlive(this.npc) {
+    let down: Bool = ScriptedPuppet.IsDefeated(this.npc) || ScriptedPuppet.IsUnconscious(this.npc) || !ScriptedPuppet.IsAlive(this.npc);
+    if down {
       StatusEffectHelper.RemoveStatusEffect(this.npc, t"BaseStatusEffect.NonInteractable");
+      // 0.5.11: and it never gets the Dead / Unconscious state the loot prompt needs. Three ticks (3 s) down
+      // first, so the game's own death or knockout reaction wins when it does run.
+      if this.downTicks >= 3 {
+        this.npc.GorillaYeetFixDownState();
+      };
     };
     if this.tries > 0 {
       let next: ref<GorillaSlamCleanup> = new GorillaSlamCleanup();
       next.npc = this.npc;
       next.tries = this.tries - 1;
+      next.downTicks = down ? this.downTicks + 1 : 0;
       GameInstance.GetDelaySystem(this.npc.GetGame()).DelayCallback(next, 1.00, false);
     };
   }
+}
+
+// Gorilla Yeet 0.5.11 (Cyberslop, 2026-11-28). The loot prompt on an NPC (Loot layer of
+// base\gameplay\interactions\npc\default_puppet_interaction.interaction) carries NPCIncapacitatedPrereq: high level
+// state Dead or Unconscious, or the Defeated effect. Only the AI death / knockout reaction sets those states, and an
+// NPC that went down while it was held in the AI ragdoll behaviour (it was alive when the ragdoll started) can miss
+// that reaction: the body shows its loot icon but gives no prompt. This sets the state the reaction would have set.
+// A Defeated body already passes the prereq and is left alone. Returns true when it changed the state.
+@addMethod(NPCPuppet)
+public func GorillaYeetFixDownState() -> Bool {
+  let want: gamedataNPCHighLevelState;
+  if !ScriptedPuppet.IsAlive(this) {
+    want = gamedataNPCHighLevelState.Dead;
+  } else {
+    if ScriptedPuppet.IsUnconscious(this) && !ScriptedPuppet.IsDefeated(this) {
+      want = gamedataNPCHighLevelState.Unconscious;
+    } else {
+      return false;
+    };
+  };
+  let state: gamedataNPCHighLevelState = this.GetHighLevelStateFromBlackboard();
+  if Equals(state, want) || Equals(state, gamedataNPCHighLevelState.Dead) {
+    return false;
+  };
+  NPCPuppet.ChangeHighLevelState(this, want);
+  FTLog(s"[GorillaYeet] loot fix: \(TDBID.ToStringDEBUG(this.GetRecordID())) state \(ToString(state)) -> \(ToString(want))");
+  return true;
 }
 
 // Called by the CET mod about once a second.

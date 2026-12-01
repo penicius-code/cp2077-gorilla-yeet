@@ -2,6 +2,16 @@
 
 Built and tested on game version 2.31 unless a line says otherwise.
 
+## 0.5.11 - 2026-11-28
+### Fixed
+- Loot fix, second part: an NPC that dies or is knocked out while ragdolling can keep its combat state, because the game's own death or knockout reaction never runs. The loot prompt needs the Dead or Unconscious state, so such a body showed its loot icon but gave no prompt. A tracked body that is still missing the state 3 seconds after it went down now gets it (dead -> Dead, knocked out -> Unconscious); a Defeated body is left alone. Checked four times a second until 10 seconds after it went down, so a state the AI puts back is set again.
+- The same fix for ground-slam targets, in the redscript companion.
+### Changed
+- A body is watched 10 seconds after going down (was 3) and 60 seconds after the last yeet (was 20).
+- Debug log default off.
+
+Not run in game yet. LuaJIT syntax check, offline mock 27 of 27, redscript compile against the 2.5 game scripts with no new errors or warnings.
+
 ## 0.5.10 - 2026-11-01
 ### Added
 - Block + attack push launches NPCs with its own "Push Force" (default 60), without a health drop.
